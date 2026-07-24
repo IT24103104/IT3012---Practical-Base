@@ -6,10 +6,11 @@ import tkinter as tk
 class VisualGridHuntGame:
     """A flexible Pacman-style grid environment with support for configurable opponents and larger scales."""
 
-    def __init__(self, width=10, height=10, num_food=10, num_opponents=2, custom_walls=None):
+    def __init__(self, width=10, height=10, num_food=10, num_opponents=2,num_traps=5, custom_walls=None):
         self.width = width
         self.height = height
         self.agent_pos = [0, 0]  # Starting position (x, y)
+        
 
         if custom_walls is not None:
             self.walls = set(custom_walls)
@@ -34,11 +35,13 @@ class VisualGridHuntGame:
             op_pos = [ox, oy]
             if tuple(op_pos) != (0, 0) and tuple(op_pos) not in self.walls and tuple(op_pos) not in self.food_positions:
                 self.opponents.append(op_pos)
+                self.toxic_traps=set(0,0)
 
         self.score = 0
         self.steps = 0
         self.collision = False
-
+    
+     
     def get_percept(self) -> dict:
         return {
             'agent_pos': list(self.agent_pos),
@@ -47,7 +50,8 @@ class VisualGridHuntGame:
             'hit_wall': tuple(self.agent_pos) in self.walls,
             'collision': self.collision,
             'score': self.score,
-            'remaining_food': len(self.food_positions)
+            'remaining_food': len(self.food_positions),
+            'smells_toxin':tuple(self.agent_pos)in self.toxic_traps
         }
 
     def execute_action(self, action: str):
@@ -72,6 +76,8 @@ class VisualGridHuntGame:
         if tuple_pos in self.food_positions:
             self.food_positions.remove(tuple_pos)
             self.score += 20
+            
+        self.toxic_traps = {(4,4), (7,2)}
 
         for op in self.opponents:
             move = random.choice(['Up', 'Down', 'Left', 'Right', 'Stay'])
@@ -87,7 +93,8 @@ class VisualGridHuntGame:
             if op == self.agent_pos:
                 self.score -= 50
                 self.collision = True
-
+            if tuple_pos in self.toxic_traps:
+                self.score -= 30
     def is_done(self) -> bool:
         return len(self.food_positions) == 0 or self.steps >= 60 or self.collision
 
