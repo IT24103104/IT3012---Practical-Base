@@ -10,7 +10,7 @@ class VisualGridHuntGame:
         self.width = width
         self.height = height
         self.agent_pos = [0, 0]  # Starting position (x, y)
-        
+        self.direction="Up"
 
         if custom_walls is not None:
             self.walls = set(custom_walls)
@@ -44,14 +44,9 @@ class VisualGridHuntGame:
      
     def get_percept(self) -> dict:
         return {
-            'agent_pos': list(self.agent_pos),
-            'opponent_positions': [list(op) for op in self.opponents],
-            'smells_food': tuple(self.agent_pos) in self.food_positions,
-            'hit_wall': tuple(self.agent_pos) in self.walls,
-            'collision': self.collision,
-            'score': self.score,
-            'remaining_food': len(self.food_positions),
-            'smells_toxin':tuple(self.agent_pos)in self.toxic_traps
+            'wall ahead':True/False,
+            'food here':True/False,
+           
         }
 
     def execute_action(self, action: str):
@@ -97,7 +92,53 @@ class VisualGridHuntGame:
                 self.score -= 30
     def is_done(self) -> bool:
         return len(self.food_positions) == 0 or self.steps >= 60 or self.collision
+class SimpleReflexAgent:
+    def sense_and_act(self,percept):
+        if percept["food_here"]:
+            return "Suck"
+        elif percept["wall_ahead"]:
+            return "Left"
+        else:
+            return "Up"
+class ModelBasedAgent:
 
+    def __init__(self):
+        # Internal memory
+        self.visited_cells = set()
+        self.last_action = None
+        self.current_position = (0, 0)
+
+
+    def sense_and_act(self, percept):
+
+        # Update memory (state)
+        self.visited_cells.add(self.current_position)
+
+
+        # Check current percept
+        wall_ahead = percept["wall_ahead"]
+        food_here = percept["food_here"]
+
+
+        # IF food exists, collect it
+        if food_here:
+            action = "Suck"
+
+
+        # IF wall ahead, avoid repeating path
+        elif wall_ahead:
+            action = "Right"
+
+
+        # Otherwise move forward
+        else:
+            action = "Up"
+
+
+        # Remember last action
+        self.last_action = action
+
+        return action
 
 class GridGameGUI:
     """Tkinter wrapper that dynamically scales cell sizes to keep larger grids on screen."""
@@ -108,6 +149,7 @@ class GridGameGUI:
 
         self.env = VisualGridHuntGame(width=width, height=height, num_food=num_food, num_opponents=num_opponents,
                                       custom_walls=walls)
+        self.agent=ModelBasedAgent()
 
         # Dynamically calculate cell size so the total canvas fits nicely within a 600x600 window ceiling
         max_canvas_dim = 600
@@ -168,24 +210,37 @@ class GridGameGUI:
                                 outline="#1e3a8a")
 
     def run_loop(self):
-        self.btn.config(state="disabled")
+       self.btn.config(state="disabled")
 
-        def step():
-            if not self.env.is_done():
-                action = random.choice(['Up', 'Down', 'Left', 'Right'])
-                self.env.execute_action(action)
+       def step():
+        if not self.env.is_done():
 
-                self.draw_grid()
-                self.label.config(text=f"Score: {self.env.score} | Steps: {self.env.steps} | Action: {action}")
-                self.root.after(250, step)
-            else:
-                end_text = f"Collision! Game Over! Final Score: {self.env.score}" if self.env.collision else f"Finished! Final Score: {self.env.score}"
-                self.label.config(text=end_text)
-                self.btn.config(state="normal")
+             percept = self.env.get_percept()
+
+             action = self.agent.sense_and_act(percept)
+
+             self.env.execute_action(action)
+
+             self.draw_grid()
+
+             self.label.config(
+                text=f"Score: {self.env.score} | Steps: {self.env.steps} | Action: {action}"
+            )
+
+             self.root.after(250, step)
+
+        else:
+
+             end_text = (
+                f"Collision! Game Over! Final Score: {self.env.score}"
+                if self.env.collision
+                else f"Finished! Final Score: {self.env.score}"
+            )
+
+             self.label.config(text=end_text)
+             self.btn.config(state="normal")
 
         step()
-
-
 if __name__ == "__main__":
     root = tk.Tk()
     # Try a larger grid size like 12x12 with 15 food and 3 opponents!
